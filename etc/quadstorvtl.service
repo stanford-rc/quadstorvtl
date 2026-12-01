@@ -1,6 +1,7 @@
 [Unit]
 Description=QuadStor Virtual Tape Library
-After=network.target syslog.target
+# the init script starts the configuration database from /quadstorvtl
+After=network.target syslog.target local-fs.target
 
 [Service]
 Type=oneshot

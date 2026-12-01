@@ -8,7 +8,7 @@ License: None
 Group: DataStorage
 Vendor: QUADStor Systems
 URL: http://www.quadstor.com
-Requires: httpd, tar, coreutils, sg3_utils, libcom_err
+Requires: httpd, tar, coreutils, sg3_utils, libcom_err, chkconfig
 BuildRequires: systemd
 %{?systemd_requires}
 BuildRoot: /var/tmp/%{name}-buildroot

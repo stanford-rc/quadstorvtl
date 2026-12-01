@@ -44,6 +44,14 @@ if [ -f /sbin/start-stop-daemon ]; then
         DAEMON_CMD="/sbin/start-stop-daemon --start --quiet --exec"
 fi
 
+# Insert a QUADStor module unless it is already loaded. Returns insmod's status.
+load_module() {
+	if /sbin/lsmod | grep -q "^$1 "; then
+		return 0
+	fi
+	/sbin/insmod /quadstorvtl/lib/modules/$kvers/$1.ko > /dev/null 2>&1
+}
+
 unload_module() {
 	/sbin/rmmod $1 > /dev/null 2>&1
 	modpresent=`/sbin/lsmod | grep $1`
@@ -124,16 +132,21 @@ start() {
 		/sbin/insmod /quadstorvtl/lib/modules/$kvers/ib_srpt.ko > /dev/null 2>&1
 	fi
 
-	/sbin/insmod /quadstorvtl/lib/modules/$kvers/vtlcore.ko > /dev/null 2>&1
+	# A module still loaded from an earlier start is left as it is, so a
+	# restart after an unclean stop does not fail here.
+	load_module vtlcore
 	check_error "Failed to insert core module"
 
-	/sbin/insmod /quadstorvtl/lib/modules/$kvers/vtldev.ko > /dev/null 2>&1 
+	load_module vtldev
 	check_error "Failed to insert vtldev module"
 
-	/sbin/insmod /quadstorvtl/lib/modules/$kvers/iscsit.ko > /dev/null 2>&1
-	check_error "Failed to insert iscsi target module"
-
-	$DAEMON_CMD /quadstorvtl/sbin/ietd
+	# The iSCSI target is optional: a local VTL, whose changer and drives
+	# appear as SCSI devices on this host, does not need it.
+	if [ -f /quadstorvtl/lib/modules/$kvers/iscsit.ko ]; then
+		load_module iscsit
+		check_error "Failed to insert iscsi target module"
+		$DAEMON_CMD /quadstorvtl/sbin/ietd
+	fi
 
 	export PATH=$PATH:/quadstorvtl/bin:/sbin:/usr/sbin
 	rm -f /quadstorvtl/.vtmdaemon
