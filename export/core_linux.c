@@ -22,6 +22,8 @@
 #include <exportdefs.h>
 #include <ioctldefs.h>
 
+/* Kernel API level tests (QS_*): see linuxdefs.h */
+
 /* =========================================================
  * Socket callbacks — forward declarations
  * =========================================================*/
@@ -95,9 +97,15 @@ static void sock_deactivate(sock_t *sys_sock) {
 
 static void sys_sock_close(sock_t *sys_sock, int linger) {
   struct socket *sock = sys_sock->sock;
-  if (!linger)
-    kernel_setsockopt(sock, SOL_SOCKET, SO_LINGER, (void *)&linger,
-                      sizeof(linger));
+  if (!linger) {
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 8, 0)
+    /* close at once, without lingering for unsent data */
+    sock_no_linger(sock->sk);
+#else
+    struct linger l = {.l_onoff = 1, .l_linger = 0};
+    kernel_setsockopt(sock, SOL_SOCKET, SO_LINGER, (void *)&l, sizeof(l));
+#endif
+  }
   sock_deactivate(sys_sock);
   if (sock->ops->shutdown)
     sock->ops->shutdown(sock, SEND_SHUTDOWN | RCV_SHUTDOWN);
@@ -169,8 +177,12 @@ static void sock_activate(sock_t *sys_sock) {
 }
 
 static void sys_sock_nopush(sock_t *sys_sock, int set) {
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 8, 0)
+  tcp_sock_set_cork(sys_sock->sock->sk, set ? true : false);
+#else
   kernel_setsockopt(sys_sock->sock, SOL_TCP, TCP_CORK, (void *)&set,
                     sizeof(set));
+#endif
 }
 
 static sock_t *sys_sock_accept(sock_t *sys_sock, void *priv, int *error,
@@ -179,7 +191,7 @@ static sock_t *sys_sock_accept(sock_t *sys_sock, void *priv, int *error,
   struct socket *sock = sys_sock->sock;
   struct socket *newsock;
   struct sockaddr_in *sinaddr;
-  int disabled = 1;
+  int disabled __maybe_unused = 1;
   int retval;
 
   new_syssock = sys_sock_create(priv);
@@ -219,8 +231,12 @@ static sock_t *sys_sock_accept(sock_t *sys_sock, void *priv, int *error,
   if (newsock->sk->sk_state == TCP_ESTABLISHED)
     sys_sock_state_change(newsock->sk);
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 8, 0)
+  tcp_sock_set_nodelay(newsock->sk);
+#else
   kernel_setsockopt(newsock, SOL_TCP, TCP_NODELAY, (void *)&disabled,
                     sizeof(disabled));
+#endif
   sinaddr = (struct sockaddr_in *)(&new_syssock->saddr);
   *ipaddr = sinaddr->sin_addr.s_addr;
   return new_syssock;
@@ -230,15 +246,19 @@ static int sys_sock_bind(sock_t *sys_sock, uint32_t addr, uint16_t port) {
   struct socket *sock = sys_sock->sock;
   struct sockaddr_in saddr_in;
   int retval;
-  int reuse = 1;
+  int reuse __maybe_unused = 1;
 
   memset(&saddr_in, 0, sizeof(saddr_in));
   saddr_in.sin_family = AF_INET;
   saddr_in.sin_port = htons(port);
   saddr_in.sin_addr.s_addr = addr;
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 8, 0)
+  sock_set_reuseaddr(sock->sk);
+#else
   kernel_setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, (void *)&reuse,
                     sizeof(reuse));
+#endif
   retval =
       sock->ops->bind(sock, (struct sockaddr *)&saddr_in, sizeof(saddr_in));
   if (retval < 0)
@@ -254,7 +274,7 @@ static int sys_sock_connect(sock_t *sys_sock, uint32_t addr,
                             uint32_t local_addr, uint16_t port) {
   struct socket *sock = sys_sock->sock;
   struct sockaddr_in saddr_in;
-  int disabled = 1;
+  int disabled __maybe_unused = 1;
   int retval;
 
   if (local_addr && (local_addr != addr)) {
@@ -276,8 +296,12 @@ static int sys_sock_connect(sock_t *sys_sock, uint32_t addr,
                               sizeof(saddr_in), O_NONBLOCK);
   if (retval != 0 && retval != -EINPROGRESS)
     return -1;
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 8, 0)
+  tcp_sock_set_nodelay(sock->sk);
+#else
   kernel_setsockopt(sock, SOL_TCP, TCP_NODELAY, (void *)&disabled,
                     sizeof(disabled));
+#endif
   return 0;
 }
 
@@ -321,7 +345,11 @@ static uint32_t get_ticks(void) { return jiffies; }
  * Block device helpers
  * =========================================================*/
 
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 32))
+#if QS_DISCARD_5_19
+int bdev_unmap_support(iodev_t *iodev) {
+  return bdev_max_discard_sectors(iodev) ? 1 : 0;
+}
+#elif (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 32))
 int bdev_unmap_support(iodev_t *iodev) {
   return blk_queue_discard(bdev_get_queue(iodev)) ? 1 : 0;
 }
@@ -329,10 +357,67 @@ int bdev_unmap_support(iodev_t *iodev) {
 int bdev_unmap_support(iodev_t *iodev) { return 0; }
 #endif
 
+#if QS_BDEV_FILE
+/*
+ * Since 6.9 (RHEL 9.5) a block device is opened as a struct file, and it is
+ * the file that must be released. The core only keeps the block_device, so
+ * the files are kept here, one per open device.
+ */
+struct qs_bdev_file {
+  struct list_head list;
+  struct block_device *bdev;
+  struct file *file;
+};
+static LIST_HEAD(qs_bdev_files);
+static DEFINE_MUTEX(qs_bdev_files_lock);
+
+static iodev_t *qs_bdev_open(const char *devpath) {
+  struct qs_bdev_file *bf;
+  struct file *file;
+
+  /* not exclusive, as before: no holder */
+  file = bdev_file_open_by_path(devpath, BLK_OPEN_READ | BLK_OPEN_WRITE, NULL,
+                                NULL);
+  if (IS_ERR(file))
+    return ERR_CAST(file);
+  bf = kmalloc(sizeof(*bf), GFP_KERNEL);
+  if (!bf) {
+    fput(file);
+    return ERR_PTR(-ENOMEM);
+  }
+  bf->file = file;
+  bf->bdev = file_bdev(file);
+  mutex_lock(&qs_bdev_files_lock);
+  list_add(&bf->list, &qs_bdev_files);
+  mutex_unlock(&qs_bdev_files_lock);
+  return bf->bdev;
+}
+
+static void qs_bdev_close(iodev_t *b_dev) {
+  struct qs_bdev_file *bf, *found = NULL;
+
+  mutex_lock(&qs_bdev_files_lock);
+  list_for_each_entry(bf, &qs_bdev_files, list) {
+    if (bf->bdev == b_dev) {
+      list_del(&bf->list);
+      found = bf;
+      break;
+    }
+  }
+  mutex_unlock(&qs_bdev_files_lock);
+  if (WARN_ON(!found))
+    return;
+  fput(found->file);
+  kfree(found);
+}
+#endif
+
 iodev_t *open_block_device(const char *devpath, uint64_t *size,
                            uint32_t *sector_size, int *error) {
   iodev_t *b_dev;
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 0, 0))
+#if QS_BDEV_FILE
+  b_dev = qs_bdev_open(devpath);
+#elif (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 0, 0))
   b_dev = blkdev_get_by_path(devpath, FMODE_READ | FMODE_WRITE, THIS_MODULE);
 #elif (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 29))
   b_dev = open_bdev_exclusive(devpath, FMODE_READ | FMODE_WRITE, THIS_MODULE);
@@ -350,14 +435,20 @@ iodev_t *open_block_device(const char *devpath, uint64_t *size,
 #else
   *sector_size = bdev_logical_block_size(b_dev);
 #endif
+#if QS_BDEV_FILE
+  *size = bdev_nr_bytes(b_dev);
+#else
   *size = b_dev->bd_inode->i_size;
+#endif
   return b_dev;
 }
 
 static void close_block_device(iodev_t *b_dev) {
   if (!b_dev)
     return;
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 0, 0))
+#if QS_BDEV_FILE
+  qs_bdev_close(b_dev);
+#elif (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 0, 0))
   blkdev_put(b_dev, FMODE_READ | FMODE_WRITE);
 #elif (LINUX_VERSION_CODE >= KERNEL_VERSION(2, 6, 29))
   close_bdev_exclusive(b_dev, FMODE_READ | FMODE_WRITE);
@@ -705,7 +796,9 @@ int bio_unmap(iodev_t *iodev, void *cp, uint64_t start_sector, uint32_t blocks,
     start_sector <<= diff;
     blocks <<= diff;
   }
-#if LINUX_VERSION_CODE < KERNEL_VERSION(2, 6, 35)
+#if QS_DISCARD_5_19
+  return blkdev_issue_discard(iodev, start_sector, blocks, GFP_NOIO) ? -1 : 1;
+#elif LINUX_VERSION_CODE < KERNEL_VERSION(2, 6, 35)
   return blkdev_issue_discard(iodev, start_sector, blocks, GFP_NOIO,
                               DISCARD_FL_WAIT)
              ? -1
@@ -783,7 +876,12 @@ bio_t *g_new_bio(iodev_t *iodev, void (*end_bio_func)(bio_t *, int),
   struct bio_priv *bpriv;
   struct bio *bio;
 
+#if QS_BIO_ALLOC_BDEV
+  /* the operation is set below by bio_set_command() */
+  bio = bio_alloc(iodev, bio_vec_count, 0, GFP_NOIO);
+#else
   bio = bio_alloc(GFP_NOIO, bio_vec_count);
+#endif
   if (unlikely(!bio))
     return NULL;
 
@@ -814,11 +912,20 @@ bio_t *g_new_bio(iodev_t *iodev, void (*end_bio_func)(bio_t *, int),
   return bio;
 }
 
+/*
+ * Called after the bio has completed, when the block layer has advanced
+ * bi_iter to the end: walk the whole vector table, not the iterator, or no
+ * page is released.
+ */
 static void qs_bio_free_pages(bio_t *bio) {
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(3, 14, 0)
-  struct bio_vec bvec;
-  struct bvec_iter j;
-  bio_for_each_segment(bvec, bio, j) put_page(bvec.bv_page);
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0)
+  struct bio_vec *bvec;
+  struct bvec_iter_all iter_all;
+  bio_for_each_segment_all(bvec, bio, iter_all) put_page(bvec->bv_page);
+#elif LINUX_VERSION_CODE >= KERNEL_VERSION(3, 14, 0)
+  struct bio_vec *bvec;
+  int j;
+  bio_for_each_segment_all(bvec, bio, j) put_page(bvec->bv_page);
 #else
   struct bio_vec *bvec;
   int j;

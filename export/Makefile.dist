@@ -29,7 +29,11 @@ EXTRA_CFLAGS += -g
 else
 default:
 	cp /quadstorvtl/lib/modules/corelib.o $(PWD)
-	$(MAKE) -C $(KDIR) SUBDIRS=$(PWD) modules
+	# modpost reads every object's .cmd file for the CRCs of the symbols it
+	# exports. corelib.o is built without kernel headers by core/build.sh and
+	# exports none, so its .cmd file is empty.
+	echo '# corelib.o: prebuilt by core/build.sh, exports no symbols' > $(PWD)/.corelib.o.cmd
+	$(MAKE) -C $(KDIR) M=$(PWD) modules
 #	strip --strip-debug *.ko
 #	strip --strip-unneeded *.ko
 endif

@@ -19,6 +19,33 @@
 #include <linux/version.h>
 #include <scsi/scsi.h>
 
+/*
+ * Kernel API levels. A RHEL kernel reports its base version (5.14 for el9)
+ * in LINUX_VERSION_CODE but carries block-layer interfaces from much later
+ * upstream kernels, so each test also accepts the RHEL release that has the
+ * interface. Only RHEL 9.5 (kernel 5.14.0-503) has been built and tested.
+ */
+#if defined(RHEL_RELEASE_CODE) && defined(RHEL_RELEASE_VERSION)
+#define QS_RHEL_AT_LEAST(a, b) (RHEL_RELEASE_CODE >= RHEL_RELEASE_VERSION(a, b))
+#else
+#define QS_RHEL_AT_LEAST(a, b) 0
+#endif
+/* 5.18: bio_alloc(bdev, nr_vecs, opf, gfp) */
+#define QS_BIO_ALLOC_BDEV \
+  (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 18, 0) || QS_RHEL_AT_LEAST(9, 5))
+/* 5.19: discard without flags, and blk_queue_discard() gone */
+#define QS_DISCARD_5_19 \
+  (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 19, 0) || QS_RHEL_AT_LEAST(9, 5))
+/* 6.9: block devices are opened as a struct file */
+#define QS_BDEV_FILE \
+  (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 9, 0) || QS_RHEL_AT_LEAST(9, 5))
+/* 5.16: scsi_done() replaces the scsi_cmnd->scsi_done pointer */
+#define QS_SCSI_DONE_FN \
+  (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 16, 0) || QS_RHEL_AT_LEAST(9, 5))
+/* 5.15: the tag is read from the block request */
+#define QS_SCSI_CMD_TO_RQ \
+  (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0) || QS_RHEL_AT_LEAST(9, 5))
+
 
 #if (LINUX_VERSION_CODE <= KERNEL_VERSION(2, 6, 23))
 #define sg_set_page(sg, pg, l, o)                                              \

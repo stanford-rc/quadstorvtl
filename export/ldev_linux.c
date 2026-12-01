@@ -17,6 +17,16 @@ static int ldev_queuecommand(struct Scsi_Host *host, struct scsi_cmnd *SCpnt);
 #else
 static int ldev_queuecommand(struct scsi_cmnd *SCpnt, void (*done) (struct scsi_cmnd *));
 #endif
+
+/* Complete a command back to the SCSI midlayer. */
+static inline void qs_scsi_done(struct scsi_cmnd *SCpnt)
+{
+#if QS_SCSI_DONE_FN
+	scsi_done(SCpnt);
+#else
+	SCpnt->scsi_done(SCpnt);
+#endif
+}
 static int ldev_abort(struct scsi_cmnd *SCpnt);
 static int ldev_reset(struct scsi_cmnd *SCpnt);
 static int ldev_new_device_cb(struct tdevice *newdevice);
@@ -39,8 +49,12 @@ static struct scsi_host_template driver_template = {
 		.sg_tablesize =			4096,
 		.cmd_per_lun =			32,
 		.max_sectors =			0xffff,
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 13, 0) && !QS_RHEL_AT_LEAST(9, 0)
 		.unchecked_isa_dma =		0,
+#endif
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 0, 0)
 		.use_clustering =		ENABLE_CLUSTERING,
+#endif
 		.module		=		THIS_MODULE,
 		.eh_bus_reset_handler =		ldev_reset,
 		.eh_device_reset_handler =	ldev_reset,
@@ -282,7 +296,12 @@ ldev_send_ccb(void *ccb_void)
 	else if (ctio->scsi_status == SCSI_STATUS_CHECK_COND) {
 		DEBUG_BUG_ON(!ctio->sense_data);
 		memcpy(SCpnt->sense_buffer, ctio->sense_data, ctio->sense_len);
+#ifdef DRIVER_SENSE
 		SCpnt->result = (DRIVER_SENSE << 24) | SAM_STAT_CHECK_CONDITION;
+#else
+		/* the driver byte is gone; the sense data above is enough */
+		SCpnt->result = SAM_STAT_CHECK_CONDITION;
+#endif
 	}
 	else if (ctio->scsi_status == SCSI_STATUS_BUSY) {
 		SCpnt->result = (DID_OK << 16) | ctio->scsi_status;
@@ -308,7 +327,7 @@ ldev_send_ccb(void *ccb_void)
 		scsi_set_resid(SCpnt, resid); 
 	}
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(3,0,0))
-	SCpnt->scsi_done(SCpnt);
+	qs_scsi_done(SCpnt);
 #else
 	vhba_priv->done(SCpnt);
 #endif
@@ -525,9 +544,13 @@ ldev_proc_cmd(struct qsio_scsiio *ctio)
 	return;
 err:
 	DEBUG_WARN_NEW("vtldev queueing error\n");
+#ifdef DRIVER_SENSE
 	SCpnt->result = (DRIVER_SENSE << 24) | SAM_STAT_TASK_ABORTED;
+#else
+	SCpnt->result = SAM_STAT_TASK_ABORTED;
+#endif
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(3,0,0))
-	SCpnt->scsi_done(SCpnt);
+	qs_scsi_done(SCpnt);
 #else
 	vhba_priv->done(SCpnt);
 #endif
@@ -542,7 +565,7 @@ construct_ctio(struct scsi_cmnd *SCpnt)
 	__u8 *cmnd;	
 	struct ldev_priv *priv;
 	struct Scsi_Host *host;
-	__u8 tag[2];
+	__u8 tag[2] __maybe_unused;
 
 	host = SCpnt->device->host;
 	priv = (struct ldev_priv *)(host->hostdata);
@@ -566,7 +589,11 @@ construct_ctio(struct scsi_cmnd *SCpnt)
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(3, 19, 0)
 	ctio->task_attr = MSG_SIMPLE_TASK;
+#if QS_SCSI_CMD_TO_RQ
+	ctio->task_tag = scsi_cmd_to_rq(SCpnt)->tag;
+#else
 	ctio->task_tag = SCpnt->tag;
+#endif
 #else
 	if (scsi_populate_tag_msg(SCpnt, tag)) {
 		switch (tag[0]) {
@@ -605,7 +632,7 @@ static int ldev_queuecommand(struct scsi_cmnd *SCpnt, void (*done) (struct scsi_
 	if (atomic_read(&priv->disabled)) {
 		SCpnt->result = DID_ERROR << 16;
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(3,0,0))
-		SCpnt->scsi_done(SCpnt);
+		qs_scsi_done(SCpnt);
 #else
 		done(SCpnt);
 #endif
@@ -615,7 +642,7 @@ static int ldev_queuecommand(struct scsi_cmnd *SCpnt, void (*done) (struct scsi_
 	if (SCpnt->device->id) {
 		SCpnt->result = DID_BAD_TARGET << 16;
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(3,0,0))
-		SCpnt->scsi_done(SCpnt);
+		qs_scsi_done(SCpnt);
 #else
 		done(SCpnt);
 #endif
@@ -629,7 +656,7 @@ static int ldev_queuecommand(struct scsi_cmnd *SCpnt, void (*done) (struct scsi_
 		DEBUG_INFO("Unable to construct ctio\n");
 		SCpnt->result = DID_ERROR << 16;
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(3,0,0))
-		SCpnt->scsi_done(SCpnt);
+		qs_scsi_done(SCpnt);
 #else
 		done(SCpnt);
 #endif
