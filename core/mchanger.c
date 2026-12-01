@@ -313,7 +313,10 @@ mchanger_add_tdrive(struct mchanger *mchanger, struct vdeviceinfo *deviceinfo)
 	struct mchanger_element *element;
 
 	mchanger_lock(mchanger);
-	if (mchanger->drives > TL_MAX_DRIVES) {
+	/* vtl_info, copied into every cartridge's metadata, has room for
+	 * TL_MAX_DRIVES drives; an extra one would overwrite the cartridge's
+	 * partition table there. */
+	if (mchanger->drives >= TL_MAX_DRIVES) {
 		debug_warn("Not adding new drive as count exceeded max limit\n");
 		goto err;
 	}
@@ -498,6 +501,8 @@ mchanger_init_tape_metadata(struct tdevice *tdevice, struct tape *tape)
 
 	drive_info = &vtl_info->drive_info[0];
 	STAILQ_FOREACH(element, &mchanger->delem_list, me_list) {
+		if (drive_info == &vtl_info->drive_info[TL_MAX_DRIVES])
+			break;
 		tdrive = (struct tdrive *)(element->element_data);
 		drive_info->target_id = tdrive->tdevice.target_id;
 		drive_info->make = tdrive->make;
