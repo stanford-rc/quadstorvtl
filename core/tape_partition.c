@@ -94,7 +94,10 @@ struct mam_attribute mam_attributes[] = {
 	{0x080A, 0x00, 1, 0, NULL}, /* Load/Unload at Partition */
 	{0x080B, 0x01, 16, 0, NULL}, /* Application format version */
 	{0x080C, 0x00, 256, 0, NULL}, /* Volume coherency Information */
-	{0xFFFF, 0x00, 8, 0, NULL}, /* Reserved */
+	/* LTFS volume lock (IBM vendor-specific), written by mkltfs and ltfs.
+	 * It takes a slot that was reserved, keeping that slot's 8 bytes of data
+	 * (see mam_attr_max_length) so no attribute after it moves. */
+	{0x1623, 0x00, 1, 0, NULL}, /* Volume lock state */
 	{0xFFFF, 0x00, 8, 0, NULL}, /* Reserved */
 	{0xFFFF, 0x01, 8, 0, NULL}, /* Reserved */
 	{0xFFFF, 0x01, 8, 0, NULL}, /* Reserved */
@@ -109,6 +112,8 @@ mam_attr_max_length(struct mam_attribute *mam_attr)
 	switch(mam_attr->identifier) {
 		case 0x0008:
 			return 32;
+		case 0x1623:
+			return 8;
 		case 0x080C:
 			return 256;
 		default:
@@ -1521,6 +1526,7 @@ mam_attr_set_length(struct read_attribute *attr, struct mam_attribute *mam_attr)
 	switch(mam_attr->identifier) {
 		case 0x0008:
 		case 0x080C:
+		case 0x1623:
 			mam_attr->length = length;
 			break;
 		default:
@@ -1539,6 +1545,8 @@ mam_attr_length_valid(struct read_attribute *attr, struct mam_attribute *mam_att
 	switch(mam_attr->identifier) {
 		case 0x0008:
 			return (len <= 32);
+		case 0x1623:
+			return (len <= 8);
 		case 0x080C:
 			return (len >= 23 && len <= 256);
 		default:

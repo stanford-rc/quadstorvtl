@@ -323,6 +323,9 @@ struct log_parameter8 {
 #ifndef LOCATE_16
 #define LOCATE_16			0x92
 #endif
+#ifndef SPACE_16
+#define SPACE_16			0x91
+#endif
 #ifndef REPORT_DENSITY_SUPPORT
 #define REPORT_DENSITY_SUPPORT		0x44
 #endif
@@ -346,5 +349,8 @@ struct log_parameter8 {
 #endif
 #ifndef LOCATE_16
 #define LOCATE_16			0x92
+#endif
+#ifndef SPACE_16
+#define SPACE_16			0x91
 #endif
 #endif

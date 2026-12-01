@@ -2204,12 +2204,24 @@ tdrive_cmd_space(struct tdrive *tdrive, struct qsio_scsiio *ctio)
 	int retval;
 
 	tdrive_empty_write_queue(tdrive);
-	code = (cdb[1] & 0x07);
-	count = READ_24(cdb[2], cdb[3], cdb[4]);
+	if (cdb[0] == SPACE_16) {
+		/* SPACE(16): a 4-bit code and a signed 64-bit count in bytes 4-11 */
+		int64_t count64 = (int64_t)be64toh(*((uint64_t *)(&cdb[4])));
 
-	if (count > 0x7FFFFF)
-	{
-		count = TWOS_COMPLEMENT(count);
+		code = (cdb[1] & 0x0F);
+		if (count64 > 0x7FFFFFFFLL || count64 < -0x7FFFFFFFLL) {
+			ctio_construct_sense(ctio, SSD_CURRENT_ERROR, SSD_KEY_ILLEGAL_REQUEST, 0, INVALID_FIELD_IN_CDB_ASC, INVALID_FIELD_IN_CDB_ASCQ);  
+			return 0;
+		}
+		count = (int)count64;
+	} else {
+		code = (cdb[1] & 0x07);
+		count = READ_24(cdb[2], cdb[3], cdb[4]);
+
+		if (count > 0x7FFFFF)
+		{
+			count = TWOS_COMPLEMENT(count);
+		}
 	}
 
 	if (!count && code != SPACE_CODE_END_OF_DATA)
@@ -2446,12 +2458,21 @@ tdrive_cmd_write_attribute(struct tdrive *tdrive, struct qsio_scsiio *ctio)
 	if (!parameter_list_length)
 		return 0;
 
-	parameter_length = be32toh(*((uint32_t *)ctio->data_ptr));
-	if ((parameter_length + 4) > parameter_list_length) {
+	if (parameter_list_length < 4) {
 		ctio_free_data(ctio);
 		ctio_construct_sense(ctio, SSD_CURRENT_ERROR, SSD_KEY_ILLEGAL_REQUEST, 0, INVALID_FIELD_IN_CDB_ASC, INVALID_FIELD_IN_CDB_ASCQ);  
 		return 0;
 	}
+
+	/*
+	 * SPC: the parameter data length excludes its own four bytes. LTFS
+	 * counts them (it sends size + 4 in both this field and the CDB), and
+	 * real drives accept that, so the attributes are taken to end where the
+	 * parameter list ends rather than refusing the command.
+	 */
+	parameter_length = be32toh(*((uint32_t *)ctio->data_ptr));
+	if ((parameter_length + 4) > parameter_list_length)
+		parameter_length = parameter_list_length - 4;
 
 	partition_id = cdb[7];
 	partition = tape_get_partition(tdrive->tape, partition_id);
@@ -3909,6 +3930,7 @@ tdrive_cmd_access_ok(struct tdrive *tdrive, struct qsio_scsiio *ctio)
 			case READ_POSITION:
 			case REWIND:
 			case SPACE:
+			case SPACE_16:
 			case WRITE_6:
 			case WRITE_FILEMARKS:
 			case SET_CAPACITY:
@@ -3994,6 +4016,7 @@ tdrive_cmd_access_ok(struct tdrive *tdrive, struct qsio_scsiio *ctio)
 		case READ_POSITION:
 		case REWIND:
 		case SPACE:
+		case SPACE_16:
 		case READ_ATTRIBUTE:
 		case READ_BUFFER:
 			if (excl_access)
@@ -4081,6 +4104,7 @@ tdrive_check_cmd(void *drive, uint8_t op)
 		case FORMAT_MEDIUM:
 		case READ_6:
 		case SPACE:
+		case SPACE_16:
 		case REPORT_LUNS:
 		case PREVENT_ALLOW:
 		case RESERVE:
@@ -4266,6 +4290,7 @@ tdrive_proc_cmd(void *drive, void *iop)
 			retval = tdrive_cmd_read6(tdrive, ctio);
 			break;
 		case SPACE:
+		case SPACE_16:
 			retval = tdrive_cmd_space(tdrive, ctio);
 			break;
 		case REPORT_LUNS:
