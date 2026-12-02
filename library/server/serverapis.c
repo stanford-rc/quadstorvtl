@@ -1300,6 +1300,9 @@ vollabel_valid(char *label, int voltype)
 		case VOL_TYPE_LTO_4:
 		case VOL_TYPE_LTO_5:
 		case VOL_TYPE_LTO_6:
+		case VOL_TYPE_LTO_7:
+		case VOL_TYPE_LTO_8:
+		case VOL_TYPE_LTO_9:
 			return (length == 8);
 
 		case VOL_TYPE_DLT_4:
@@ -1347,6 +1350,21 @@ get_voltag_suffix(int voltype, int worm)
 			return "L6";
 		else
 			return "LW";
+	case VOL_TYPE_LTO_7:
+		if (!worm)
+			return "L7";
+		else
+			return "LX";
+	case VOL_TYPE_LTO_8:
+		if (!worm)
+			return "L8";
+		else
+			return "LY";
+	case VOL_TYPE_LTO_9:
+		if (!worm)
+			return "L9";
+		else
+			return "LZ";
 	case VOL_TYPE_DLT_4:
 	case VOL_TYPE_VSTAPE:
 		return "";

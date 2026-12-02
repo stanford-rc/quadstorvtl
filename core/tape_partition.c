@@ -1616,6 +1616,9 @@ is_lto_tape(struct tape *tape)
 	case VOL_TYPE_LTO_4:
 	case VOL_TYPE_LTO_5:
 	case VOL_TYPE_LTO_6:
+	case VOL_TYPE_LTO_7:
+	case VOL_TYPE_LTO_8:
+	case VOL_TYPE_LTO_9:
 		return 1;
 	default:
 		return 0;

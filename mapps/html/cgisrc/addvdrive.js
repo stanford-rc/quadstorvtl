@@ -20,7 +20,10 @@ var drivetypes = new Array(
 	new Array("IBM 3580 Ultrium3", 0x12),
 	new Array("IBM 3580 Ultrium4", 0x13),
 	new Array("IBM 3580 Ultrium5", 0x14),
-	new Array("IBM 3580 Ultrium6", 0x15)
+	new Array("IBM 3580 Ultrium6", 0x15),
+	new Array("IBM 3580 Ultrium7", 0x16),
+	new Array("IBM 3580 Ultrium8", 0x17),
+	new Array("IBM 3580 Ultrium9", 0x18)
 );
 
 function disprefix()

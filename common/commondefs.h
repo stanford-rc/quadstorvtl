@@ -183,6 +183,9 @@ enum {
 	DRIVE_TYPE_VIBM_3580ULT4	= 0x13,
 	DRIVE_TYPE_VIBM_3580ULT5	= 0x14,
 	DRIVE_TYPE_VIBM_3580ULT6	= 0x15,
+	DRIVE_TYPE_VIBM_3580ULT7	= 0x16,
+	DRIVE_TYPE_VIBM_3580ULT8	= 0x17,
+	DRIVE_TYPE_VIBM_3580ULT9	= 0x18,
 };
 
 #define DRIVE_NAME_VHP_DLTVS80		"HP StorageWorks DLT VS80"
@@ -206,6 +209,9 @@ enum {
 #define DRIVE_NAME_VIBM_3580ULT4	"IBM 3580 Ultrium4"
 #define DRIVE_NAME_VIBM_3580ULT5	"IBM 3580 Ultrium5"
 #define DRIVE_NAME_VIBM_3580ULT6	"IBM 3580 Ultrium6"
+#define DRIVE_NAME_VIBM_3580ULT7	"IBM 3580 Ultrium7"
+#define DRIVE_NAME_VIBM_3580ULT8	"IBM 3580 Ultrium8"
+#define DRIVE_NAME_VIBM_3580ULT9	"IBM 3580 Ultrium9"
 
 
 enum {
@@ -223,6 +229,10 @@ enum {
 	VOL_TYPE_LTO_4		= 0x0B,
 	VOL_TYPE_LTO_5		= 0x0C,
 	VOL_TYPE_LTO_6		= 0x0D,
+	/* Values are persisted on disk and in the database: append only */
+	VOL_TYPE_LTO_7		= 0x0E,
+	VOL_TYPE_LTO_8		= 0x0F,
+	VOL_TYPE_LTO_9		= 0x10,
 };
 
 #define SIZE_DLT4_TAPE		40
@@ -236,6 +246,9 @@ enum {
 #define SIZE_LTO_4_TAPE		800
 #define SIZE_LTO_5_TAPE		1500
 #define SIZE_LTO_6_TAPE		2500
+#define SIZE_LTO_7_TAPE		6000
+#define SIZE_LTO_8_TAPE		12000
+#define SIZE_LTO_9_TAPE		18000
 
 #define VOL_NAME_LTO_1		"LTO 1 100GB"
 #define VOL_NAME_LTO_2		"LTO 2 200GB"
@@ -243,6 +256,9 @@ enum {
 #define VOL_NAME_LTO_4		"LTO 4 800GB"
 #define VOL_NAME_LTO_5		"LTO 5 1500GB"
 #define VOL_NAME_LTO_6		"LTO 6 2500GB"
+#define VOL_NAME_LTO_7		"LTO 7 6000GB"
+#define VOL_NAME_LTO_8		"LTO 8 12000GB"
+#define VOL_NAME_LTO_9		"LTO 9 18000GB"
 #define VOL_NAME_DLT_4		"DLT IV 40GB"
 #define VOL_NAME_SDLT_1		"SuperDLT I 110GB"
 #define VOL_NAME_SDLT_2		"SuperDLT I 160GB"
@@ -300,6 +316,12 @@ slottype_from_drivetype(int drivetype)
 			return VOL_TYPE_LTO_5;
 		case DRIVE_TYPE_VIBM_3580ULT6:
 			return VOL_TYPE_LTO_6;
+		case DRIVE_TYPE_VIBM_3580ULT7:
+			return VOL_TYPE_LTO_7;
+		case DRIVE_TYPE_VIBM_3580ULT8:
+			return VOL_TYPE_LTO_8;
+		case DRIVE_TYPE_VIBM_3580ULT9:
+			return VOL_TYPE_LTO_9;
 		case DRIVE_TYPE_VQUANTUM_SDLT220:
 			return VOL_TYPE_SDLT_1; 
 		case DRIVE_TYPE_VQUANTUM_SDLT320:
@@ -566,6 +588,15 @@ get_vol_size_default(int voltype)
 		break;
 	case VOL_TYPE_LTO_6:
 		size_in_gb = SIZE_LTO_6_TAPE;
+		break;
+	case VOL_TYPE_LTO_7:
+		size_in_gb = SIZE_LTO_7_TAPE;
+		break;
+	case VOL_TYPE_LTO_8:
+		size_in_gb = SIZE_LTO_8_TAPE;
+		break;
+	case VOL_TYPE_LTO_9:
+		size_in_gb = SIZE_LTO_9_TAPE;
 		break;
 	case VOL_TYPE_SDLT_1:
 		size_in_gb = SIZE_SDLT_1_TAPE;

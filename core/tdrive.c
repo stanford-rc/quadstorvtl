@@ -105,6 +105,9 @@ get_max_additional_partitions(struct tape *tape)
 	case VOL_TYPE_LTO_5:
 		return 1;
 	case VOL_TYPE_LTO_6:
+	case VOL_TYPE_LTO_7:
+	case VOL_TYPE_LTO_8:
+	case VOL_TYPE_LTO_9:
 		return 3;
 	default:
 		return 0;
@@ -276,6 +279,9 @@ tdrive_init_handlers(struct tdrive *tdrive)
 		case DRIVE_TYPE_VIBM_3580ULT4:
 		case DRIVE_TYPE_VIBM_3580ULT5:
 		case DRIVE_TYPE_VIBM_3580ULT6:
+		case DRIVE_TYPE_VIBM_3580ULT7:
+		case DRIVE_TYPE_VIBM_3580ULT8:
+		case DRIVE_TYPE_VIBM_3580ULT9:
 			vultrium_init_handlers(tdrive);
 			break;
 		case DRIVE_TYPE_VHP_DLTVS80:
@@ -356,6 +362,9 @@ tdrive_construct_serial_number(struct tdrive *tdrive, struct vdeviceinfo *device
 	case DRIVE_TYPE_VIBM_3580ULT4:
 	case DRIVE_TYPE_VIBM_3580ULT5:
 	case DRIVE_TYPE_VIBM_3580ULT6:
+	case DRIVE_TYPE_VIBM_3580ULT7:
+	case DRIVE_TYPE_VIBM_3580ULT8:
+	case DRIVE_TYPE_VIBM_3580ULT9:
 		sprintf(tdrive->unit_identifier.serial_number, "%.6s%03X%01X", deviceinfo->sys_rid, deviceinfo->tl_id, deviceinfo->target_id);
 		break;
 	default:
@@ -648,6 +657,9 @@ tdrive_rewind_on_unload(struct tdrive *tdrive)
 		case DRIVE_TYPE_VIBM_3580ULT4:
 		case DRIVE_TYPE_VIBM_3580ULT5:
 		case DRIVE_TYPE_VIBM_3580ULT6:
+		case DRIVE_TYPE_VIBM_3580ULT7:
+		case DRIVE_TYPE_VIBM_3580ULT8:
+		case DRIVE_TYPE_VIBM_3580ULT9:
 			return 0;
 		default:
 			return 1;
@@ -1221,6 +1233,12 @@ tdrive_validate_medium_proportion_value(struct tape *tape, uint16_t proportion)
 	case VOL_TYPE_LTO_5:
 	case VOL_TYPE_LTO_6:
 		return (proportion > 0x0FD8);
+	case VOL_TYPE_LTO_7:
+		return (proportion > 0x0DEA);
+	case VOL_TYPE_LTO_8:
+		return (proportion > 0x0E5F);
+	case VOL_TYPE_LTO_9:
+		return (proportion > 0x0CD7);
 	
 	}
 	return 0;
@@ -1243,10 +1261,21 @@ get_fixed_partition_size(struct tape *tape, int pnum)
 	switch (tape->make) {
 	case VOL_TYPE_LTO_4:
 		return (52ULL * 1000 * 1000 * 1000); /* 52 GB */
+	/*
+	 * Minimum partition size (K) from the IBM LTO SCSI Reference partition
+	 * value tables. LTFS asks for a 1 GB index partition and expects the
+	 * drive to round it up to this size.
+	 */
 	case VOL_TYPE_LTO_5:
-		return (92ULL * 1000 * 1000 * 1000);
+		return (37500ULL * 1000 * 1000); /* 37.500 GB */
 	case VOL_TYPE_LTO_6:
-		return (154ULL * 1000 * 1000 * 1000);
+		return (36764ULL * 1000 * 1000); /* 36.764 GB */
+	case VOL_TYPE_LTO_7:
+		return (107142ULL * 1000 * 1000); /* 107.142 GB */
+	case VOL_TYPE_LTO_8:
+		return (115384ULL * 1000 * 1000); /* 115.384 GB */
+	case VOL_TYPE_LTO_9:
+		return (128571ULL * 1000 * 1000); /* 128.571 GB */
 	}
 	return 0;
 }
@@ -2003,6 +2032,12 @@ density_code_match(int density_code, int sdensity_code, int vol_type)
 			return (density_code == DENSITY_ULTRIUM_5);
 		case VOL_TYPE_LTO_6:
 			return (density_code == DENSITY_ULTRIUM_6);
+		case VOL_TYPE_LTO_7:
+			return (density_code == DENSITY_ULTRIUM_7);
+		case VOL_TYPE_LTO_8:
+			return (density_code == DENSITY_ULTRIUM_8);
+		case VOL_TYPE_LTO_9:
+			return (density_code == DENSITY_ULTRIUM_9);
 		case VOL_TYPE_DLT_4:
 			return (density_code == DENSITY_DLT_4_DEFAULT);
 		case VOL_TYPE_VSTAPE:
@@ -2090,6 +2125,30 @@ __tdrive_report_medium_descriptors(struct tdrive *tdrive, uint8_t *buffer, int a
 			description = "Ultrium 6 Data Tape";
 		else
 			description = "Ultrium 6 WORM Tape";
+		break;
+	case VOL_TYPE_LTO_7:
+		density = DENSITY_ULTRIUM_7;
+		medium_length = 960;
+		if (!worm)
+			description = "Ultrium 7 Data Tape";
+		else
+			description = "Ultrium 7 WORM Tape";
+		break;
+	case VOL_TYPE_LTO_8:
+		density = DENSITY_ULTRIUM_8;
+		medium_length = 960;
+		if (!worm)
+			description = "Ultrium 8 Data Tape";
+		else
+			description = "Ultrium 8 WORM Tape";
+		break;
+	case VOL_TYPE_LTO_9:
+		density = DENSITY_ULTRIUM_9;
+		medium_length = 1035;
+		if (!worm)
+			description = "Ultrium 9 Data Tape";
+		else
+			description = "Ultrium 9 WORM Tape";
 		break;
 	}
 	medium_desc.primary_density_code = density;

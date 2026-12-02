@@ -155,6 +155,15 @@ vultrium_unload_tape(struct tdrive *tdrive)
 		case DRIVE_TYPE_VIBM_3580ULT6:
 			density = DENSITY_ULTRIUM_6;
 			break;
+		case DRIVE_TYPE_VIBM_3580ULT7:
+			density = DENSITY_ULTRIUM_7;
+			break;
+		case DRIVE_TYPE_VIBM_3580ULT8:
+			density = DENSITY_ULTRIUM_8;
+			break;
+		case DRIVE_TYPE_VIBM_3580ULT9:
+			density = DENSITY_ULTRIUM_9;
+			break;
 	}
 	tdrive->block_descriptor.density_code = density;
 }
@@ -190,6 +199,18 @@ vultrium_load_tape(struct tdrive *tdrive, struct tape *tape)
 	case VOL_TYPE_LTO_6:
 		density = DENSITY_ULTRIUM_6;
 		medium_type = worm ? MEDIUM_TYPE_LTO_6_WORM: MEDIUM_TYPE_LTO_6;
+		break;
+	case VOL_TYPE_LTO_7:
+		density = DENSITY_ULTRIUM_7;
+		medium_type = worm ? MEDIUM_TYPE_LTO_7_WORM: MEDIUM_TYPE_LTO_7;
+		break;
+	case VOL_TYPE_LTO_8:
+		density = DENSITY_ULTRIUM_8;
+		medium_type = worm ? MEDIUM_TYPE_LTO_8_WORM: MEDIUM_TYPE_LTO_8;
+		break;
+	case VOL_TYPE_LTO_9:
+		density = DENSITY_ULTRIUM_9;
+		medium_type = worm ? MEDIUM_TYPE_LTO_9_WORM: MEDIUM_TYPE_LTO_9;
 		break;
 	default:
 		break;
@@ -718,6 +739,21 @@ vultrium_valid_medium(struct tdrive *tdrive, int voltype)
 		if (unlikely((voltype != VOL_TYPE_LTO_3) && (voltype != VOL_TYPE_LTO_4) && (voltype != VOL_TYPE_LTO_5) && (voltype != VOL_TYPE_LTO_6)))
 			return -1;
 		return 0;
+	case DRIVE_TYPE_VIBM_3580ULT7:
+		/* LTO-7: R/W LTO-6/7, read-only LTO-5 */
+		if (unlikely((voltype != VOL_TYPE_LTO_5) && (voltype != VOL_TYPE_LTO_6) && (voltype != VOL_TYPE_LTO_7)))
+			return -1;
+		return 0;
+	case DRIVE_TYPE_VIBM_3580ULT8:
+		/* LTO-8: R/W LTO-7/8 only */
+		if (unlikely((voltype != VOL_TYPE_LTO_7) && (voltype != VOL_TYPE_LTO_8)))
+			return -1;
+		return 0;
+	case DRIVE_TYPE_VIBM_3580ULT9:
+		/* LTO-9: R/W LTO-8/9 only */
+		if (unlikely((voltype != VOL_TYPE_LTO_8) && (voltype != VOL_TYPE_LTO_9)))
+			return -1;
+		return 0;
 	default:
 		break;
 	}
@@ -881,6 +917,84 @@ tdrive_add_lto6_density_descriptor(struct tdrive *tdrive, uint8_t isdefault, uin
 }
 
 static void
+tdrive_add_lto7_density_descriptor(struct tdrive *tdrive, uint8_t isdefault, uint8_t wrtok)
+{
+	struct density_descriptor *desc;
+	uint32_t bits_per_mm;
+
+	desc = zalloc(sizeof(struct density_descriptor), M_DRIVE, Q_WAITOK);
+	desc->pdensity_code = DENSITY_ULTRIUM_7;
+	desc->sdensity_code = DENSITY_ULTRIUM_7;
+	desc->wrtok = wrtok << 7;
+	desc->wrtok |= isdefault << 5;
+	bits_per_mm = 19107;
+	desc->bits_per_mm[0] = (bits_per_mm >> 16) & 0xFF;
+	desc->bits_per_mm[1] = (bits_per_mm >> 8) & 0xFF;
+	desc->bits_per_mm[2] = (bits_per_mm) & 0xFF;
+	desc->media_width = htobe16(127);
+	desc->tracks = htobe16(3584);
+	desc->capacity = htobe32(6000000);
+
+	memcpy(desc->organization, "LTO-CVE ", 8);
+	memcpy(desc->density_name, "U-732   ", 8);
+	sys_memset(desc->description, ' ', 20);
+	memcpy(desc->description,  "Ultrium 7/32T", strlen("Ultrium 7/32T"));
+	SLIST_INSERT_HEAD(&tdrive->density_list, desc, d_list);
+}
+
+static void
+tdrive_add_lto8_density_descriptor(struct tdrive *tdrive, uint8_t isdefault, uint8_t wrtok)
+{
+	struct density_descriptor *desc;
+	uint32_t bits_per_mm;
+
+	desc = zalloc(sizeof(struct density_descriptor), M_DRIVE, Q_WAITOK);
+	desc->pdensity_code = DENSITY_ULTRIUM_8;
+	desc->sdensity_code = DENSITY_ULTRIUM_8;
+	desc->wrtok = wrtok << 7;
+	desc->wrtok |= isdefault << 5;
+	bits_per_mm = 20669;
+	desc->bits_per_mm[0] = (bits_per_mm >> 16) & 0xFF;
+	desc->bits_per_mm[1] = (bits_per_mm >> 8) & 0xFF;
+	desc->bits_per_mm[2] = (bits_per_mm) & 0xFF;
+	desc->media_width = htobe16(127);
+	desc->tracks = htobe16(6656);
+	desc->capacity = htobe32(12000000);
+
+	memcpy(desc->organization, "LTO-CVE ", 8);
+	memcpy(desc->density_name, "U-832   ", 8);
+	sys_memset(desc->description, ' ', 20);
+	memcpy(desc->description,  "Ultrium 8/32T", strlen("Ultrium 8/32T"));
+	SLIST_INSERT_HEAD(&tdrive->density_list, desc, d_list);
+}
+
+static void
+tdrive_add_lto9_density_descriptor(struct tdrive *tdrive, uint8_t isdefault, uint8_t wrtok)
+{
+	struct density_descriptor *desc;
+	uint32_t bits_per_mm;
+
+	desc = zalloc(sizeof(struct density_descriptor), M_DRIVE, Q_WAITOK);
+	desc->pdensity_code = DENSITY_ULTRIUM_9;
+	desc->sdensity_code = DENSITY_ULTRIUM_9;
+	desc->wrtok = wrtok << 7;
+	desc->wrtok |= isdefault << 5;
+	bits_per_mm = 21459;
+	desc->bits_per_mm[0] = (bits_per_mm >> 16) & 0xFF;
+	desc->bits_per_mm[1] = (bits_per_mm >> 8) & 0xFF;
+	desc->bits_per_mm[2] = (bits_per_mm) & 0xFF;
+	desc->media_width = htobe16(127);
+	desc->tracks = htobe16(8960);
+	desc->capacity = htobe32(18000000);
+
+	memcpy(desc->organization, "LTO-CVE ", 8);
+	memcpy(desc->density_name, "U-932   ", 8);
+	sys_memset(desc->description, ' ', 20);
+	memcpy(desc->description,  "Ultrium 9/32T", strlen("Ultrium 9/32T"));
+	SLIST_INSERT_HEAD(&tdrive->density_list, desc, d_list);
+}
+
+static void
 vultrium_init_density_support_descriptors(struct tdrive *tdrive)
 {
 	switch(tdrive->make)
@@ -919,6 +1033,19 @@ vultrium_init_density_support_descriptors(struct tdrive *tdrive)
 			tdrive_add_lto5_density_descriptor(tdrive, 0, 1);
 			tdrive_add_lto4_density_descriptor(tdrive, 0, 1);
 			tdrive_add_lto3_density_descriptor(tdrive, 0, 1);
+			break;
+		case DRIVE_TYPE_VIBM_3580ULT7:
+			tdrive_add_lto7_density_descriptor(tdrive, 1, 1);
+			tdrive_add_lto6_density_descriptor(tdrive, 0, 1);
+			tdrive_add_lto5_density_descriptor(tdrive, 0, 0); /* read-only */
+			break;
+		case DRIVE_TYPE_VIBM_3580ULT8:
+			tdrive_add_lto8_density_descriptor(tdrive, 1, 1);
+			tdrive_add_lto7_density_descriptor(tdrive, 0, 1);
+			break;
+		case DRIVE_TYPE_VIBM_3580ULT9:
+			tdrive_add_lto9_density_descriptor(tdrive, 1, 1);
+			tdrive_add_lto8_density_descriptor(tdrive, 0, 1);
 			break;
 		default:
 			debug_check(1);
@@ -1008,6 +1135,18 @@ vultrium_init_handlers(struct tdrive *tdrive)
 			break;
 		case DRIVE_TYPE_VIBM_3580ULT6:
 			product_id = PRODUCT_ID_IBM_ULT6_ALT;
+			vendor_id = VENDOR_ID_IBM;
+			break;
+		case DRIVE_TYPE_VIBM_3580ULT7:
+			product_id = PRODUCT_ID_IBM_ULT7_ALT;
+			vendor_id = VENDOR_ID_IBM;
+			break;
+		case DRIVE_TYPE_VIBM_3580ULT8:
+			product_id = PRODUCT_ID_IBM_ULT8_ALT;
+			vendor_id = VENDOR_ID_IBM;
+			break;
+		case DRIVE_TYPE_VIBM_3580ULT9:
+			product_id = PRODUCT_ID_IBM_ULT9_ALT;
 			vendor_id = VENDOR_ID_IBM;
 			break;
 		default:
