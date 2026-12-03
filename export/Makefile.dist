@@ -1,3 +1,6 @@
+# Changes after QUADStor VTL 2.2.16 (see ChangeLog):
+# 2026-12-01 The Board of Trustees of the Leland Stanford Junior University
+
 #
 # linux 2.6 series Makefile
 

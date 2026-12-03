@@ -2,6 +2,11 @@
  * iSCSI digest handling - updated for kernel 4.6+ crypto_shash API
  */
 
+/*
+ * Changes after QUADStor VTL 2.2.16 (see ChangeLog):
+ * 2026-04-27 an unnamed contributor (root@localhost.localdomain)
+ */
+
 #include "iscsi.h"
 #include "digest.h"
 #include "iscsi_dbg.h"

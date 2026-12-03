@@ -1,4 +1,6 @@
 #!/bin/sh
+# Changes after QUADStor VTL 2.2.16 (see ChangeLog):
+# 2026-04-27 Parag Sonkusare (file added)
 set -x
 sh buildinit.sh rocky9
 cp -f quadstorcorerocky.spec quadstorcorerocky9.spec

@@ -1,4 +1,6 @@
 #!/bin/sh
+# Changes after QUADStor VTL 2.2.16 (see ChangeLog):
+# 2026-04-27 Parag Sonkusare
 # Installs QUADStor modules and userland programs on an end user system
 # Copyright (C) QUADStor Systems
 set -x

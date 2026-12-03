@@ -1,3 +1,8 @@
+/*
+ * Changes after QUADStor VTL 2.2.16 (see ChangeLog):
+ * 2026-04-27 an unnamed contributor (root@localhost.localdomain)
+ */
+
 #ifndef SCDEFS_H_
 #define SCDEFS_H_
 

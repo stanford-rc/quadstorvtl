@@ -16,6 +16,13 @@
  * Boston, MA  02110-1301, USA.
  */
 
+/*
+ * Changes after QUADStor VTL 2.2.16 (see ChangeLog):
+ * 2026-04-27 Parag Sonkusare
+ * 2026-04-27 an unnamed contributor (root@localhost.localdomain)
+ * 2026-12-01 The Board of Trustees of the Leland Stanford Junior University
+ */
+
 #include "queue.h"
 #include <asm/ioctls.h>
 #include <linuxdefs.h>

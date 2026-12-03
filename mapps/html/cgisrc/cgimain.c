@@ -16,6 +16,11 @@
  * Boston, MA  02110-1301, USA.
  */
 
+/*
+ * Changes after QUADStor VTL 2.2.16 (see ChangeLog):
+ * 2026-12-02 The Board of Trustees of the Leland Stanford Junior University
+ */
+
 #include <html-lib.h>
 #include "cgimain.h"
 

@@ -1,3 +1,7 @@
+# Changes after QUADStor VTL 2.2.16 (see ChangeLog):
+# 2026-04-27 Parag Sonkusare (file added)
+# 2026-12-01 The Board of Trustees of the Leland Stanford Junior University
+
 [Unit]
 Description=QuadStor Virtual Tape Library
 # the init script starts the configuration database from /quadstorvtl

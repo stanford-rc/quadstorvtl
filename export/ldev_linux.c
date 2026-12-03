@@ -1,3 +1,9 @@
+/*
+ * Changes after QUADStor VTL 2.2.16 (see ChangeLog):
+ * 2026-04-27 an unnamed contributor (root@localhost.localdomain)
+ * 2026-12-01 The Board of Trustees of the Leland Stanford Junior University
+ */
+
 #include <scsi/scsi.h>
 #include <scsi/scsi_host.h>
 #include <scsi/scsi_cmnd.h>

@@ -1,4 +1,6 @@
 #!/bin/bash
+# Changes after QUADStor VTL 2.2.16 (see ChangeLog):
+# 2026-04-27 Parag Sonkusare
 set -x
 
 if [ "$QUADSTOR_ROOT" = "" ]; then

@@ -1,6 +1,11 @@
 /*
  * vendor ids
  */
+
+/*
+ * Changes after QUADStor VTL 2.2.16 (see ChangeLog):
+ * 2026-12-02 The Board of Trustees of the Leland Stanford Junior University
+ */
 #ifndef VTL_VENDOR_H_
 #define VTL_VENDOR_H_
 
@@ -75,6 +80,8 @@
 #define PRODUCT_REVISION_TS3100		"4.40"
 #define PRODUCT_REVISION_IBM_ULT3	"64D2"
 #define PRODUCT_REVISION_IBM_LTFS	"D711"
+/* LTFS refuses an IBM LTO-8 drive below HB81 (ibm_tape.h, base_firmware_level_lto8) */
+#define PRODUCT_REVISION_IBM_LTO8	"HB81"
 #define PRODUCT_REVISION_NEO		"1.00"
 
 #define DENSITY_ULTRIUM_1		0x40

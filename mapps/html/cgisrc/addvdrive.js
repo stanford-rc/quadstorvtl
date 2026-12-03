@@ -1,3 +1,8 @@
+/*
+ * Changes after QUADStor VTL 2.2.16 (see ChangeLog):
+ * 2026-12-02 The Board of Trustees of the Leland Stanford Junior University
+ */
+
 <!-- 
 var drivetypes = new Array(
 	new Array("HP StorageWorks DLT VS80", 0x1),

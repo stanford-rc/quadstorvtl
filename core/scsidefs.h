@@ -1,3 +1,8 @@
+/*
+ * Changes after QUADStor VTL 2.2.16 (see ChangeLog):
+ * 2026-12-01 The Board of Trustees of the Leland Stanford Junior University
+ */
+
 #ifndef QS_SCSIDEFS_H_
 #define QS_SCSIDEFS_H_
 

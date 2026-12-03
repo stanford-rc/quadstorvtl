@@ -17,6 +17,11 @@
  * Boston, MA  02110-1301, USA.
  */
 
+/*
+ * Changes after QUADStor VTL 2.2.16 (see ChangeLog):
+ * 2026-12-02 The Board of Trustees of the Leland Stanford Junior University
+ */
+
 #include "mchanger.h"
 #include "sense.h"
 #include "vendor.h"
@@ -36,6 +41,16 @@ is_hp_drive(struct tdrive *tdrive)
 			return 1;
 	}
 	return 0;
+}
+
+static const char *
+drive_revision(struct tdrive *tdrive)
+{
+	if (is_hp_drive(tdrive))
+		return PRODUCT_REVISION_QUADSTOR;
+	if (tdrive->make == DRIVE_TYPE_VIBM_3580ULT8)
+		return PRODUCT_REVISION_IBM_LTO8;
+	return PRODUCT_REVISION_IBM_LTFS;
 }
 
 struct drive_component_revision_page {
@@ -89,17 +104,14 @@ vultrium_firmware_designation_page(struct tdrive *tdrive, uint8_t *buffer, uint1
 {
 	struct firmware_designation_page page;
 	int min_len;
-	char *revision;
+	const char *revision;
 
 	bzero(&page, sizeof(page));
 	page.device_type = T_SEQUENTIAL; /* peripheral qualifier */
 	page.page_code = FIRMWARE_DESIGNATION_PAGE;
 	page.page_length = 0x21;
 
-	if (is_hp_drive(tdrive))
-		revision = PRODUCT_REVISION_QUADSTOR;
-	else
-		revision = PRODUCT_REVISION_IBM_LTFS;
+	revision = drive_revision(tdrive);
 	memcpy(page.firmware_revision_level, revision, 4);
 	sys_memset(page.library_sequence_number, ' ', 4);
 
@@ -244,7 +256,7 @@ vultrium_update_data_compression_page(struct tdrive *tdrive)
 static void
 vultrium_init_inquiry_data(struct tdrive *tdrive)
 {
-	char *revision;
+	const char *revision;
 	struct inquiry_data *inquiry = &tdrive->inquiry;
 
 	bzero(inquiry, sizeof(*inquiry));
@@ -259,10 +271,7 @@ vultrium_init_inquiry_data(struct tdrive *tdrive)
 #endif
 	memcpy(&inquiry->vendor_id, tdrive->unit_identifier.vendor_id, 8);
 	memcpy(&inquiry->product_id, tdrive->unit_identifier.product_id, 16);
-	if (is_hp_drive(tdrive))
-		revision = PRODUCT_REVISION_QUADSTOR;
-	else
-		revision = PRODUCT_REVISION_IBM_LTFS;
+	revision = drive_revision(tdrive);
 
 	memcpy(&inquiry->revision_level, revision, strlen(revision));
 }

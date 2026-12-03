@@ -1,3 +1,76 @@
+el9-port (unreleased), modified from Release 2.2.16
+
+	This tree is a modified version of QUADStor VTL 2.2.16, Copyright (C)
+	Shivaram Upadhyayula, distributed under the GNU General Public License
+	version 2 (build/LICENSE). The changes below were made after that
+	release, by the people named, on the dates given. They are distributed
+	under the same licence.
+
+	Changes by The Board of Trustees of the Leland Stanford Junior
+	University, Copyright (C) 2026:
+
+	2026-12-02
+	* Report firmware revision HB81 for IBM Ultrium 8 drives, the minimum
+	  LTFS accepts (core/vendor.h, core/vultrium.c)
+	* Guard the RPM %preun and %postun cleanup so that an upgrade no
+	  longer deletes the files the new package installed
+	  (build/quadstorcorerocky.spec)
+	* Add vtladm, a command-line client for disks, pools, libraries,
+	  drives and cartridges (scctl/vtladm.c, scctl/Makefile,
+	  build/quadstorcorerocky.spec)
+	* Add IBM Ultrium 7, 8 and 9 drives and LTO-7, LTO-8 and LTO-9
+	  cartridges, with values from the IBM LTO SCSI Reference
+	  (GA32-0928-09); set the minimum partition size to IBM's values for
+	  LTO-5 through LTO-9 (common/commondefs.h, core/tape_partition.c,
+	  core/tdrive.c, core/vendor.h, core/vultrium.c,
+	  library/server/serverapis.c, mapps/html/cgisrc/addlvdrive.js,
+	  mapps/html/cgisrc/addvdrive.js, mapps/html/cgisrc/addvtl.js,
+	  mapps/html/cgisrc/cgimain.c)
+	2026-12-01
+	* LTFS fixes: accept the over-counted WRITE ATTRIBUTE parameter
+	  length LTFS sends, add the volume lock attribute, support SPACE(16)
+	  (core/scsidefs.h, core/tape_partition.c, core/tdrive.c)
+	* Rocky Linux 9 service fixes, load the modules once, make the iSCSI
+	  target optional (build/quadstorcorerocky.spec, etc/quadstor.linux,
+	  etc/quadstorvtl.service)
+	* Fix cartridge metadata being overwritten when a library has more
+	  than 7 drives (core/mchanger.c)
+	* Build fixes for RHEL 9.5 kernels; free bio pages after completion
+	  (core/Makefile.ext, export/Makefile, export/Makefile.dist,
+	  export/core_linux.c, export/ldev_linux.c, export/linuxdefs.h)
+	* Remove build leftovers (build/PAGE_CACHE_SHIFT, build/idx,
+	  build/offset, build/quadstorvtl.init, quadstorvtl,
+	  target-mode/fc/qla2xxx.upstream/.qla_os.o.d,
+	  target-mode/iscsi/kernel/.iscsi.o.d)
+
+	Changes by an unnamed contributor (commits authored as
+	root@localhost.localdomain), from github.com/paragns/quadstorvtl:
+
+	2026-04-28
+	* Init script: tolerate modules that are already loaded
+	  (build/quadstorvtl.init)
+	2026-04-27
+	* Port to Rocky Linux 8 and kernel 4.18; stub out the io_context
+	  APIs that kernel removed (build/rules.mk, build/quadstorcorerocky8.spec,
+	  build/quadstoritfrocky8.spec, common/commondefs.h,
+	  export/core_linux.c, export/ldev_linux.c, export/linuxdefs.h,
+	  target-mode/fc/Makefile, target-mode/iscsi/kernel/Makefile.kmod,
+	  target-mode/iscsi/kernel/digest.c, target-mode/iscsi/kernel/ietbsd.h,
+	  target-mode/iscsi/kernel/ietlinux.h, target-mode/iscsi/kernel/iscsi.c,
+	  target-mode/iscsi/kernel/iscsi.h, target-mode/iscsi/kernel/nthread.c,
+	  target-mode/iscsi/kernel/param.c, target-mode/iscsi/kernel/scdefs.h,
+	  target-mode/iscsi/kernel/tio.c)
+
+	Changes by Parag Sonkusare, from github.com/paragns/quadstorvtl:
+
+	2026-04-27
+	* Support cartridges smaller than 1 GB; add Rocky Linux 8 and 9
+	  build scripts, RPM specs and a systemd unit (build/buildinit.sh,
+	  build/quadstorcorerocky.spec, build/quadstoritfrocky.spec,
+	  build/rocky8.sh, build/rocky9.sh, core/tdrive.c,
+	  etc/quadstorvtl.service, installworld, library/server/serverapis.c)
+	* Kernel build fixes (export/core_linux.c, export/linuxdefs.h)
+
 Release 2.2.16
 	* Fix for incorrect loading of map lookups when spacing to EOD
 	* Fix incorrect FC rule checks where allow rules were ignored

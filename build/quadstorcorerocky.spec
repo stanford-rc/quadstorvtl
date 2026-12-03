@@ -1,3 +1,7 @@
+# Changes after QUADStor VTL 2.2.16 (see ChangeLog):
+# 2026-04-27 Parag Sonkusare (file added)
+# 2026-12-01, 2026-12-02 The Board of Trustees of the Leland Stanford Junior University
+
 %define libvers 2.2.16
 Summary: QuadStor Virtual Tape Library
 Name: quadstor-vtl-core
@@ -53,6 +57,7 @@ install -m 755 /quadstorvtl/quadstor/mapps/html/cgisrc/vtindex.html $RPM_BUILD_R
 install -m 755 /quadstorvtl/quadstor/scctl/scctl $RPM_BUILD_ROOT/quadstorvtl/bin/scctl
 install -m 755 /quadstorvtl/quadstor/scctl/fcconfig $RPM_BUILD_ROOT/quadstorvtl/bin/fcconfig
 install -m 755 /quadstorvtl/quadstor/scctl/dbrecover $RPM_BUILD_ROOT/quadstorvtl/bin/dbrecover
+install -m 755 /quadstorvtl/quadstor/scctl/vtladm $RPM_BUILD_ROOT/quadstorvtl/bin/vtladm
 install -m 744 /quadstorvtl/quadstor/etc/quadstor.linux $RPM_BUILD_ROOT/etc/rc.d/init.d/quadstorvtl
 install -m 644 /quadstorvtl/quadstor/etc/quadstorvtl.service $RPM_BUILD_ROOT/usr/lib/systemd/system/quadstorvtl.service
 install -m 444 /quadstorvtl/quadstor/build/LICENSE $RPM_BUILD_ROOT/quadstorvtl/
@@ -124,13 +129,17 @@ cd $RPM_BUILD_ROOT/quadstorvtl/lib && ln -fs libtlmsg.so.%{libvers} libtlmsg.so
 		systemctl disable quadstorvtl > /dev/null 2>&1
 	fi
 
-	cmp=`cmp -s /var/www/html/index.html /var/www/html/vtindex.html`
-	if [ "$?" = "0" ]; then
-		rm -f /var/www/html/index.html
-		if [ -f /var/www/html/index.html.ssave ];then
-			mv -f /var/www/html/index.html.ssave /var/www/html/index.html
+	# On an upgrade this runs after the new package's %post, so restoring
+	# the saved index.html would undo it; only do so on a real erase.
+	if [ $1 -eq 0 ]; then
+		cmp=`cmp -s /var/www/html/index.html /var/www/html/vtindex.html`
+		if [ "$?" = "0" ]; then
+			rm -f /var/www/html/index.html
+			if [ -f /var/www/html/index.html.ssave ];then
+				mv -f /var/www/html/index.html.ssave /var/www/html/index.html
+			fi
 		fi
-        fi
+	fi
 
 	cmod=`/sbin/lsmod | grep vtlcore`
 	if [ "$cmod" != "" ]; then
@@ -146,11 +155,15 @@ cd $RPM_BUILD_ROOT/quadstorvtl/lib && ln -fs libtlmsg.so.%{libvers} libtlmsg.so
 
 %postun
 	systemctl daemon-reload > /dev/null 2>&1
-	rm -f /quadstorvtl/etc/quadstor-vtl-core-version
-	rm -rf /quadstorvtl/sbin /quadstorvtl/share /quadstorvtl/src/others/
-	rmdir --ignore-fail-on-non-empty /quadstorvtl/lib > /dev/null 2>&1
-	rmdir --ignore-fail-on-non-empty /quadstorvtl/bin > /dev/null 2>&1
-	rmdir --ignore-fail-on-non-empty /quadstorvtl/etc > /dev/null 2>&1
+	# On an upgrade this runs after the new package is installed; removing
+	# these would delete its files (vtmdaemon, the iSCSI target sources).
+	if [ $1 -eq 0 ]; then
+		rm -f /quadstorvtl/etc/quadstor-vtl-core-version
+		rm -rf /quadstorvtl/sbin /quadstorvtl/share /quadstorvtl/src/others/
+		rmdir --ignore-fail-on-non-empty /quadstorvtl/lib > /dev/null 2>&1
+		rmdir --ignore-fail-on-non-empty /quadstorvtl/bin > /dev/null 2>&1
+		rmdir --ignore-fail-on-non-empty /quadstorvtl/etc > /dev/null 2>&1
+	fi
 	exit 0
 
 %files
@@ -159,6 +172,7 @@ cd $RPM_BUILD_ROOT/quadstorvtl/lib && ln -fs libtlmsg.so.%{libvers} libtlmsg.so
 /quadstorvtl/bin/scctl
 /quadstorvtl/bin/fcconfig
 /quadstorvtl/bin/dbrecover
+/quadstorvtl/bin/vtladm
 /quadstorvtl/lib/libtlclnt.so.1
 /quadstorvtl/lib/libtlclnt.so.%{libvers}
 /quadstorvtl/lib/libtlclnt.so
